@@ -216,6 +216,11 @@ const avatarD = (p, cls = "av") => avatar(p, cls + (p?.deco?.frame ? ` fr fr-${S
 const avatar = (p, cls = "av") => `<div class="${cls}">${p?.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="">` : `<span class="ini" translate="no">${esc((p?.full_name || p?.username || "?").trim().charAt(0).toUpperCase())}</span>`}</div>`;
 
 const ERR = {
+  SERIES_LIMIT: "আর নতুন নাটক/মুভি ফোল্ডার খোলা যাবে না — পুরনোটায় পর্ব যোগ করুন",
+  EP_TAKEN: "এই পর্ব নম্বর আগেই আছে",
+  BAD_TITLE: "নাম ঠিকমতো লিখুন (১–৬০ অক্ষর)",
+  SERIES_EXISTS: "এই নামে আপনার আরেকটি ফোল্ডার আছে",
+  SERIES_OFF: "নাটক/মুভি আপলোড এখন বন্ধ আছে",
   "Invalid login credentials": "মোবাইল নম্বর বা পাসওয়ার্ড ভুল",
   INSUFFICIENT_COINS: "কয়েন যথেষ্ট নেই — আগে কয়েন কিনুন",
   BONUS_COINS_GIFT: "❌ রিজেক্ট: এই মোবাইলে একাধিক অ্যাকাউন্ট — ফ্রি/বোনাস কয়েন দিয়ে গিফট বা কল করা যাবে না (জালিয়াতি প্রতিরোধ)। কেনা কয়েন দিয়ে গিফট দিতে পারবেন; ফ্রি কয়েন প্রিমিয়াম ভিডিও দেখতে কাজে লাগবে।",
@@ -1005,7 +1010,7 @@ function route() {
   let [name, a, b, c] = (location.hash.slice(1) || "home").split("/");
   if (!R[name]) name = "home";
   if (S.me.jailed && !["jail", "cashin", "history"].includes(name)) name = "jail";
-  const TABS = { home: ["home", "drama", "dep", "golive", "live", "goparty", "party", "notifs", "post", "contest", "newphoto", "top", "tag", "tags", "at", "story", "newstory"], feed: ["feed", "following", "watch", "play"],
+  const TABS = { home: ["home", "drama", "dep", "series", "golive", "live", "goparty", "party", "notifs", "post", "contest", "newphoto", "top", "tag", "tags", "at", "story", "newstory"], feed: ["feed", "following", "watch", "play", "sw"],
     me: ["me", "myprofile", "callprice", "seller", "creator", "support", "policy", "delacct", "invite", "rules", "settings", "vault", "edit", "level", "wallet", "history", "withdraw", "cashin", "inbox", "chat"] };
   document.querySelectorAll(".tabbar a").forEach((x) => x.classList.toggle("on", x.dataset.t === name || (TABS[x.dataset.t] ?? []).includes(name)));
   screen.classList.remove("full");
@@ -1144,6 +1149,7 @@ R.at = async (u = "") => {
 
 R.watch = (userId, videoId) => openFeed({ type: "user", user: userId, startId: Number(videoId) });
 R.play = (videoId) => openFeed({ type: "play", startId: Number(videoId) });
+R.sw = (sid, ep) => openFeed({ type: "series", series: Number(sid), startEp: Number(ep) || 1 });
 R.v = async (videoId) => {
   const { data } = await sb.from("videos").select("user_id").eq("id", videoId).maybeSingle();
   if (!data) { toast("ভিডিওটি আর নেই", true); location.replace("#feed"); return; }
@@ -1152,19 +1158,19 @@ R.v = async (videoId) => {
 
 const seenVids = () => { try { return new Set(JSON.parse(localStorage.getItem("seenV") || "[]")); } catch { return new Set(); } };
 const markSeen = (id) => { try { const a = JSON.parse(localStorage.getItem("seenV") || "[]").filter((x) => x !== id); a.push(id); localStorage.setItem("seenV", JSON.stringify(a.slice(-400))); } catch { /* */ } };
-function openFeed({ type, user = null, startId = null, category = "" }) {
+function openFeed({ type, user = null, startId = null, category = "", series = null, startEp = 1 }) {
   screen.classList.add("full");
   screen.innerHTML = `
     <div class="feed-top">
-      ${type === "user" || type === "play" ? `<a class="back-l" href="javascript:history.back()">←</a>` : `
+      ${type === "user" || type === "play" || type === "series" ? `<a class="back-l" href="javascript:history.back()">←</a>${type === "series" ? `<a class="ser-top" id="serTop" href="#series/${series}"></a>` : ""}` : `
       <a href="#following" class="${type === "following" ? "on" : ""}">ফলোয়িং</a>
       <a href="#feed" class="${type === "foryou" ? "on" : ""}">আপনার জন্য</a>`}
     </div>
     ${type === "foryou" ? `<div class="cat-row">${CATS.map(([k, l]) => `<a href="#feed${k ? "/" + k : ""}" class="${k === category ? "on" : ""}">${l}</a>`).join("")}</div>` : ""}
     <div class="feed" id="feed"></div>`;
   const feedEl = $("#feed");
-  const st = { before: startId ? startId + 1 : null, loading: false, done: false, slides: [], active: null, swipes: 0, timer: null, boostQ: null, boostSeen: new Set(), spons: null, sponI: 0 };
-  const mixIn = !user && type !== "following" && type !== "user";   // শুধু সাধারণ ফিডে বুস্ট/স্পন্সর মেশানো
+  const st = { before: startId ? startId + 1 : null, loading: false, done: false, slides: [], active: null, swipes: 0, timer: null, boostQ: null, boostSeen: new Set(), spons: null, sponI: 0, fromEp: startEp };
+  const mixIn = !user && type !== "following" && type !== "user" && type !== "series";   // শুধু সাধারণ ফিডে বুস্ট/স্পন্সর মেশানো
   const minWatch = Number(setting("min_watch_ms", 5000));
   const inter = S.ads.feed_interstitial;
 
@@ -1187,7 +1193,9 @@ function openFeed({ type, user = null, startId = null, category = "" }) {
     if (st.loading || st.done) return;
     st.loading = true;
     try {
-      let rows = await rpc("feed", { p_type: type === "user" || type === "play" ? "foryou" : type, p_before: st.before, p_limit: mixIn && !st.slides.length ? 20 : 8, p_user: user, p_category: category || null });
+      let rows = type === "series"
+        ? await rpc("series_feed", { p_series: series, p_from_ep: st.fromEp, p_limit: 10 })
+        : await rpc("feed", { p_type: type === "user" || type === "play" ? "foryou" : type, p_before: st.before, p_limit: mixIn && !st.slides.length ? 20 : 8, p_user: user, p_category: category || null });
       // রিফ্রেশ/নতুন করে খুললে একই ভিডিও একই ক্রমে আসে না: না-দেখা আগে, বাকিগুলো এলোমেলো
       if (mixIn && rows.length > 1) {
         const seen = seenVids(), sh = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
@@ -1221,7 +1229,7 @@ function openFeed({ type, user = null, startId = null, category = "" }) {
           if (b) { st.boostSeen.add(b.id); const be = slideEl({ ...b, _boost: true }, st.slides.length); addSlide(be); newEls.push(be); }
         }
       }
-      if (rows.length) sb.from("videos").select("id,music_id,music_start,fx,orig_muted,music_baked,music:music_id(url,title,artist)").in("id", rows.map((r) => r.id)).then(({ data }) => {
+      if (rows.length) sb.from("videos").select("id,music_id,music_start,fx,orig_muted,music_baked,series_id,ep_no,series:series_id(id,title,kind),music:music_id(url,title,artist)").in("id", rows.map((r) => r.id)).then(({ data }) => {
         for (const x of data ?? []) {
           const el = newEls.find((e) => e._v.id === x.id); if (!el) continue;
           el._x = x; el._v._x = x;
@@ -1232,9 +1240,14 @@ function openFeed({ type, user = null, startId = null, category = "" }) {
             if (st.active === el) slideMusic(el);
           }
           if (x.orig_muted) vd.muted = true;
+          if (x.series && !el.querySelector(".ser-chip")) {
+            el.querySelector(".info .cap")?.insertAdjacentHTML("beforebegin", serChip(x.series, x.ep_no));
+            if (type === "series") { const t = $("#serTop"); if (t && !t.textContent) t.innerHTML = `${x.series.kind === "movie" ? "🎬" : "🎭"} <span translate="no">${esc(x.series.title)}</span> · <em>সব পর্ব ›</em>`; }
+          }
         }
       });
-      if (rows.length) st.before = rows._minId ?? rows[rows.length - 1].id;
+      if (type === "series") { if (rows.length) st.fromEp = rows[rows.length - 1].ep_no + 1; if (rows.length < 10) st.done = true; }
+      else if (rows.length) st.before = rows._minId ?? rows[rows.length - 1].id;
     } catch (e) { toast(errMsg(e), true); }
     st.loading = false;
   }
@@ -1567,7 +1580,7 @@ const EMOJIS = "😀 😂 🤣 😍 🥰 😘 😎 🤩 🥳 😇 🤔 😢 😭
 const TXT_COLORS = ["#ffffff", "#000000", "#facc15", "#ef4444", "#22c55e", "#3b82f6", "#ec4899", "#a855f7"];
 const CROP_RATIOS = [["orig", "মূল", 0], ["9:16", "9:16", 9 / 16], ["1:1", "1:1", 1], ["4:5", "4:5", 4 / 5], ["3:4", "3:4", 3 / 4], ["16:9", "16:9", 16 / 9]];
 
-R.upload = () => {
+R.upload = (pre = "") => {
   const maxSec = Number(setting("max_video_sec", 90));
   const pro = !!Native?.editAndUpload;
   screen.innerHTML = `<div class="page">${header("আপলোড", false)}
@@ -1584,6 +1597,16 @@ R.upload = () => {
     <div id="mtools" class="hidden"></div>
     <label class="lbl">ক্যাটাগরি</label>
     <select id="cat">${CATS.filter(([k]) => k && k !== "premium").map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+    ${setting("series_enabled", true) !== false && String(setting("series_enabled", true)) !== "false" ? `<div class="card ser-pick" id="serPick">
+      <b>📺 এটা কি নাটক বা মুভির পর্ব?</b>
+      <div class="seg" id="serK"><button type="button" data-k="" class="on">না</button><button type="button" data-k="drama">🎭 নাটক</button><button type="button" data-k="movie">🎬 মুভি</button></div>
+      <div id="serBox" class="hidden">
+        <label class="lbl" id="serL">কোন নাটক?</label><select id="serS"></select>
+        <input id="serN" class="hidden" maxlength="60" placeholder="নাম লিখুন, যেমন: আকাশ">
+        <label class="lbl" id="serEL">পর্ব নম্বর</label><input id="serE" type="number" min="1" max="999" value="1">
+        <p class="tiny muted" id="serHint"></p>
+        <p class="notice tiny">⚠️ শুধু নিজের তৈরি বা অনুমতি আছে এমন নাটক/মুভি দিন। টিভি চ্যানেল, ইউটিউব বা অন্যের নাটক/মুভি কপি করলে বাতিল হবে এবং অ্যাকাউন্ট ব্লক হতে পারে।</p>
+      </div></div>` : ""}
     ${S.me.account_type !== "host" && S.me.role !== "admin" && String(setting("premium_upload_hosts_only", true)) === "true"
       ? `<p class="tiny muted" style="margin-top:12px">👑 প্রিমিয়াম ভিডিও শুধু হোস্টরা দিতে পারবে — সেটিংস থেকে হোস্ট হতে আবেদন করুন।</p><input type="checkbox" id="prem" class="hidden"><div id="premBox" class="hidden"><input id="premC"></div>` : `
     <div class="card" style="margin-top:12px">
@@ -1628,18 +1651,59 @@ R.upload = () => {
       if (!mt) { $("#mtools").classList.remove("hidden"); mt = mediaTools($("#mtools"), pv, { kind: "video" }); }
     };
   };
+  // নাটক / মুভি সিরিজ বাছাই
+  const ser = { kind: "", list: [] };
+  const serFill = (selId) => {
+    const u = ser.kind === "movie" ? "পার্ট" : "পর্ব";
+    $("#serL").textContent = ser.kind === "movie" ? "কোন মুভি?" : "কোন নাটক?";
+    $("#serEL").textContent = `${u} নম্বর`;
+    $("#serS").innerHTML = ser.list.map((x) => `<option value="${x.id}">${esc(x.title)} (${n(x.episodes)} ${u})</option>`).join("") + `<option value="new">＋ নতুন ${ser.kind === "movie" ? "মুভি" : "নাটক"}</option>`;
+    if (selId) $("#serS").value = String(selId);
+    serSel();
+  };
+  const serSel = () => {
+    const v = $("#serS").value, x = ser.list.find((y) => String(y.id) === v);
+    $("#serN").classList.toggle("hidden", v !== "new");
+    $("#serE").value = x ? x.next_ep : 1;
+    $("#serHint").textContent = x ? `এই ${ser.kind === "movie" ? "মুভির" : "নাটকের"} পাতায় সব ${ser.kind === "movie" ? "পার্ট" : "পর্ব"} একসাথে থাকবে।` : `নতুন ফোল্ডার তৈরি হবে — পরের পর্বগুলো এখানেই যোগ করবেন।`;
+  };
+  const serKind = async (k, selId) => {
+    ser.kind = k;
+    document.querySelectorAll("#serK [data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    $("#serBox").classList.toggle("hidden", !k);
+    if (!k) return;
+    $("#cat").value = k === "movie" ? "movie" : "natok";
+    ser.list = await rpc("my_series", { p_kind: k }).catch(() => []);
+    if (ser.kind === k) serFill(selId);
+  };
+  if ($("#serPick")) {
+    $("#serK").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) serKind(b.dataset.k); };
+    $("#serS").onchange = serSel;
+    if (pre === "drama" || pre === "movie") serKind(pre);
+    else if (/^s\d+$/.test(pre)) rpc("my_series", { p_kind: null }).then((l) => { const x = l.find((y) => y.id === Number(pre.slice(1))); if (x) serKind(x.kind, x.id); }).catch(() => {});
+  }
   const finish = async (id, extras) => {
     await rpc("set_video_category", { p_id: id, p_category: $("#cat").value }).catch(() => {});
+    if (ser.kind) {
+      try {
+        let sid = $("#serS").value;
+        sid = sid === "new" ? await rpc("create_series", { p_kind: ser.kind, p_title: $("#serN").value, p_desc: null }) : Number(sid);
+        ser.sid = sid;
+        await rpc("set_video_series", { p_video: id, p_series: sid, p_ep: Number($("#serE").value) || null })
+          .catch((e) => (String(e.message).includes("EP_TAKEN") ? rpc("set_video_series", { p_video: id, p_series: sid, p_ep: null }) : Promise.reject(e)));
+      } catch (e) { toast(errMsg(e), true); }
+    }
     if (extras) await rpc("set_media_extras", extras(id)).catch(() => {});
     const prem = $("#prem").checked;
     if (prem) await rpc("set_video_premium", { p_video: id, p_premium: true, p_coins: Number($("#premC").value) || null });
     bgmStop();
     const mins = Number(setting("auto_approve_minutes", 2));
     toast(prem ? "আপলোড হয়েছে ✅ প্রিমিয়াম ভিডিও অ্যাডমিন অনুমোদনের পর প্রকাশিত হবে" : mins > 0 ? `আপলোড হয়েছে ✅ ${mins} মিনিটের মধ্যে প্রকাশিত হবে` : "আপলোড হয়েছে ✅ অ্যাডমিন অ্যাপ্রুভ করলে প্রকাশিত হবে");
-    setTimeout(() => (location.hash = "#u/" + S.me.id), 900);
+    setTimeout(() => (location.hash = ser.sid ? "#series/" + ser.sid : "#u/" + S.me.id), 900);
   };
   $("#up").onclick = async () => {
     if (!file) return;
+    if (ser.kind && $("#serS").value === "new" && !$("#serN").value.trim()) { toast(ser.kind === "movie" ? "মুভির নাম লিখুন" : "নাটকের নাম লিখুন", true); $("#serN").focus(); return; }
     const btn = $("#up"); btn.disabled = true;
     const pg = $("#pg"); pg.classList.remove("hidden");
     const setP = (x, m) => { pg.firstElementChild.style.width = Math.round(x) + "%"; $("#msg").textContent = m; };
@@ -4401,13 +4465,54 @@ try { Object.assign(S.disc, JSON.parse(localStorage.getItem("disc") || "{}")); }
 // ========== 🎬 ড্রামা (মাইক্রো-ড্রামা সিরিজ) ==========
 const drTitle = (x) => (window.getLang?.() === "en" && x.title_en) ? x.title_en : x.title;
 const drDesc = (x) => (window.getLang?.() === "en" && x.description_en) ? x.description_en : (x.description || "");
-async function dramaGrid(box) {
-  const list = await rpc("drama_list").catch(() => []);
-  box.innerHTML = list.length ? list.map((d) => `<a class="dr-card" href="#drama/${d.id}">
+const serChip = (sr, ep) => `<a class="ser-chip" href="#series/${sr.id}"><i>${sr.kind === "movie" ? "🎬" : "🎭"}</i><span translate="no">${esc(sr.title)}</span><b>${sr.kind === "movie" ? "পার্ট" : "পর্ব"} ${n(ep)}</b><em>সব পর্ব ›</em></a>`;
+R.series = async (id) => {
+  screen.innerHTML = `<div class="page"><div class="spinner"></div></div>`;
+  let d;
+  try { d = await rpc("series_get", { p_id: Number(id) }); } catch (e) { screen.innerHTML = `<div class="page">${header("নাটক")}<div class="empty">${esc(errMsg(e))}</div></div>`; return; }
+  rpc("series_view", { p_id: d.id }).catch(() => {});
+  const mv = d.kind === "movie", unit = mv ? "পার্ট" : "পর্ব";
+  const eps = d.episodes || [], pub = eps.filter((e) => e.status === "published");
+  const cover = d.cover_url || pub[0]?.thumb_url || eps[0]?.thumb_url || "";
+  screen.innerHTML = `<div class="page dr-page">${header(mv ? "🎬 মুভি" : "🎭 নাটক")}
+    <div class="dr-hero">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<div class="dr-hi"><h2 translate="no">${esc(d.title)}</h2>
+      <div class="tiny">${n(pub.length)} ${unit} · 👁 ${n(d.views)}</div></div></div>
+    <a class="ser-owner" href="#u/${d.owner_id}">${avatar(d)}<span><b translate="no">${esc(d.full_name || d.username)}</b><small translate="no">@${esc(d.username)}</small></span><em>প্রোফাইল ›</em></a>
+    ${d.description ? `<p class="dr-desc" translate="no">${esc(d.description)}</p>` : ""}
+    ${pub.length ? `<a class="btn primary" style="width:100%" href="#sw/${d.id}/${pub[0].ep_no}">▶ ${unit} ${n(pub[0].ep_no)} থেকে দেখুন</a>` : `<div class="empty">এখনো কোনো ${unit} প্রকাশিত হয়নি।</div>`}
+    ${d.mine ? `<div class="ser-own"><a class="btn small" href="#upload/s${d.id}">＋ পরের ${unit} আপলোড</a><button class="btn small ghost" id="serEd">✏️ নাম / বিবরণ</button><button class="btn small ghost" id="serDel">🗑</button></div>` : ""}
+    <h3>সব ${unit} (${n(eps.length)})</h3>
+    <div class="ser-eps">${eps.map((e) => `<a class="ser-ep ${e.status !== "published" ? "pend" : ""}" ${e.status === "published" ? `href="#sw/${d.id}/${e.ep_no}"` : ""}>
+        ${e.thumb_url ? `<img src="${esc(e.thumb_url)}" alt="" loading="lazy">` : ""}<b>${unit} ${n(e.ep_no)}</b>
+        ${e.status !== "published" ? `<small>⏳ অপেক্ষায়</small>` : `<small>👁 ${n(e.views)}${e.premium ? " · 👑" : ""}</small>`}</a>`).join("")}</div></div>`;
+  $("#serEd")?.addEventListener("click", () => {
+    const b = sheet(`<h3>${mv ? "মুভির" : "নাটকের"} তথ্য</h3><label class="lbl">নাম</label><input id="seT" maxlength="60" value="${esc(d.title)}">
+      <label class="lbl">বিবরণ</label><textarea id="seD" maxlength="500">${esc(d.description || "")}</textarea><button class="btn primary" id="seS">সেভ করুন</button>`);
+    b.querySelector("#seS").onclick = async () => {
+      try { await rpc("update_series", { p_id: d.id, p_title: b.querySelector("#seT").value, p_desc: b.querySelector("#seD").value, p_cover: null }); closeSheet(); toast("✅ সেভ হয়েছে"); R.series(d.id); }
+      catch (e) { toast(errMsg(e), true); }
+    };
+  });
+  $("#serDel")?.addEventListener("click", async () => {
+    if (!await ask(`"${d.title}" ফোল্ডার মুছে ফেলবেন? ভিডিওগুলো আপনার প্রোফাইলে থেকে যাবে।`)) return;
+    try { await rpc("delete_series", { p_id: d.id }); toast("মুছে ফেলা হয়েছে"); location.replace("#home/drama"); } catch (e) { toast(errMsg(e), true); }
+  });
+};
+// ইউজারের নাটক / মুভি সিরিজ কার্ড
+const seriesCard = (x) => `<a class="dr-card" href="#series/${x.id}">
+  <div class="dr-poster">${x.cover_url ? `<img src="${esc(x.cover_url)}" alt="" loading="lazy">` : x.kind === "movie" ? "🎬" : "🎭"}<span class="dr-eps">${n(x.episodes)} ${x.kind === "movie" ? "পার্ট" : "পর্ব"}</span></div>
+  <b translate="no">${esc(x.title)}</b><small><span translate="no">@${esc(x.username || "")}</span> · 👁 ${n(x.views)}</small></a>`;
+async function dramaGrid(box, kind = "drama") {
+  box.insertAdjacentHTML("beforebegin", `<div class="seg dr-seg"><button data-k="drama" class="${kind === "drama" ? "on" : ""}">🎭 নাটক</button><button data-k="movie" class="${kind === "movie" ? "on" : ""}">🎬 মুভি</button></div>`);
+  const seg = box.previousElementSibling;
+  seg.onclick = (e) => { const b = e.target.closest("[data-k]"); if (!b || b.classList.contains("on")) return; S.drKind = b.dataset.k; seg.remove(); box.innerHTML = `<div class="spinner" style="grid-column:1/-1"></div>`; dramaGrid(box, b.dataset.k); };
+  const [list, us] = await Promise.all([kind === "drama" ? rpc("drama_list").catch(() => []) : [], rpc("series_list", { p_kind: kind, p_limit: 60, p_offset: 0 }).catch(() => [])]);
+  const up = `<a class="dr-up" href="#upload/${kind}" style="grid-column:1/-1">＋ ${kind === "movie" ? "আপনার মুভি আপলোড করুন (পার্ট আকারে)" : "আপনার নাটকের পর্ব আপলোড করুন"}</a>`;
+  if (!list.length && !us.length) { box.innerHTML = `<div class="empty" style="grid-column:1/-1">${kind === "movie" ? "🎬 এখনো কোনো মুভি নেই।" : "🎭 এখনো কোনো নাটক নেই।"}<br>আপনিই প্রথম আপলোড করুন!</div>${up}`; return; }
+  box.innerHTML = list.map((d) => `<a class="dr-card" href="#drama/${d.id}">
       <div class="dr-poster">${d.cover_url ? `<img src="${esc(d.cover_url)}" alt="" loading="lazy">` : "🎬"}<span class="dr-eps">${n(d.episodes)} পর্ব</span>
         ${d.free_episodes > 0 ? `<span class="dr-free">প্রথম ${n(Math.min(d.free_episodes, d.episodes))} পর্ব ফ্রি</span>` : ""}</div>
-      <b translate="no">${esc(drTitle(d))}</b><small>👁 ${n(d.views)}</small></a>`).join("")
-    : `<div class="empty" style="grid-column:1/-1">🎬 শীঘ্রই নতুন ড্রামা সিরিজ আসছে।<br>প্রথম পর্বগুলো ফ্রি দেখা যাবে।</div>`;
+      <b translate="no">${esc(drTitle(d))}</b><small>👁 ${n(d.views)}</small></a>`).join("") + us.map(seriesCard).join("") + up;
 }
 R.drama = async (id) => {
   if (!id) { location.replace("#home/drama"); return; }
@@ -4502,7 +4607,7 @@ R.home = (tab = "video") => {
     <div class="disc-top">
       <div class="disc-tabs">
         <a href="#home" class="${tab === "video" ? "on" : ""}">ভিডিও</a>
-        <a href="#home/drama" class="${tab === "drama" ? "on" : ""}">ড্রামা</a>
+        <a href="#home/drama" class="${tab === "drama" ? "on" : ""}">নাটক/মুভি</a>
         <a href="#home/premium" class="${tab === "premium" ? "on" : ""}">প্রিমিয়াম</a>
         <a href="#home/photo" class="${tab === "photo" ? "on" : ""}">ফটো</a>
         <a href="#home/contest" class="${tab === "contest" ? "on" : ""}">কম্পিটিশন</a>
@@ -4590,7 +4695,7 @@ R.home = (tab = "video") => {
     $("#dmore").innerHTML = `<div class="spinner"></div>`;
     try {
       if (tab === "contest") { st.done = true; await contests(); return; }
-      if (tab === "drama") { st.done = true; $(".disc-grid").outerHTML = `<div id="drGrid" class="dr-grid"></div>`; $("#dmore").innerHTML = ""; await dramaGrid($("#drGrid")); return; }
+      if (tab === "drama") { st.done = true; $(".disc-grid").outerHTML = `<div id="drGrid" class="dr-grid"></div>`; $("#dmore").innerHTML = ""; await dramaGrid($("#drGrid"), S.drKind || "drama"); return; }
       if (tab === "live") { st.done = true; $(".disc-grid").outerHTML = `<div id="liveBox" style="padding:0 10px"></div>`; await liveGrid($("#liveBox")); $("#dmore").innerHTML = ""; return; }
       if (tab === "video" && st.before === null && !st.livesShown && setting("live_enabled", true) !== false) {
         st.livesShown = true;

@@ -1,5 +1,17 @@
 // অ্যাডমিন প্যানেলের বাড়তি English (শুধু অ্যাডমিনে লোড হয়, i18n.js-এর আগে)
 window.I18N_EXTRA = {
+  "🎬 নাটক ও মুভি": "🎬 Drama & movies",
+  "👥 ইউজারদের নাটক ও মুভি": "👥 Users' dramas & movies",
+  "ইউজাররা নিজেদের নাটক/মুভির পর্ব আপলোড করলে প্রতিটার আলাদা ফোল্ডার পেজ হয়। পর্বগুলো সাধারণ ভিডিওর মতো ভিডিও পেজে অনুমোদন দিতে হয়। কপি করা নাটক/মুভি দেখলে লুকান বা ডিলিট করুন।": "When users upload drama/movie episodes, each gets its own folder page. Approve episodes on the Videos page like any video. Hide or delete copied dramas/movies.",
+  "নাম, @username বা আইডি দিয়ে খুঁজুন": "Search by name, @username or ID",
+  "লোড হচ্ছে…": "Loading…",
+  "লুকানো": "Hidden",
+  "↩️ আবার দেখান": "↩️ Show again",
+  "🙈 লুকান": "🙈 Hide",
+  "🗑 ফোল্ডার ডিলিট": "🗑 Delete folder",
+  "এখনো কোনো ইউজার সিরিজ নেই": "No user series yet",
+  "হয়েছে": "Done",
+  "ফোল্ডারটি ডিলিট করবেন? ভিডিওগুলো ইউজারের প্রোফাইলে থেকে যাবে (দরকার হলে ভিডিও পেজ থেকে আলাদা ডিলিট করুন)।": "Delete this folder? The videos stay on the user's profile (delete them separately on the Videos page if needed).",
 "🎬 ড্রামা": "🎬 Drama",
 "🎬 ড্রামা সিরিজ": "🎬 Drama series",
 "মাইক্রো-ড্রামা: প্রথম কয়েকটি পর্ব ফ্রি, পরের পর্ব কয়েন দিয়ে খুলতে হয়। কয়েনের পুরো আয় আপনার।": "Micro-drama: the first episodes are free, later ones unlock with coins. All coin income is yours.",
@@ -663,6 +675,8 @@ window.I18N_EXTRA = {
 "এই ইউজারের ফোন এখনো রেজিস্টার হয়নি (নতুন APK দিয়ে অ্যাপ খুলে নোটিফিকেশন Allow করতে হবে)": "This user's phone isn't registered yet (open the app with the new APK and allow notifications)"
 };
 window.I18N_EXTRA_PRE = [
+["^(\\S+) পর্ব প্রকাশিত · ⏳ (\\S+) অপেক্ষায় · 👁 (\\S+)$", "$1 episodes published · ⏳ $2 pending · 👁 $3"],
+["^(\\S+) পর্ব প্রকাশিত · 👁 (\\S+)$", "$1 episodes published · 👁 $2"],
 ["^(\\S+)\\ পর্ব\\ ·\\ ফ্রি\\ (\\S+)\\ ·\\ প্রতি\\ পর্ব\\ 🪙(\\S+)\\ ·\\ 👁\\ (\\S+)$", "$1 episodes · free $2 · 🪙$3 per episode · 👁 $4"],
 ["^🔓\\ (\\S+)\\ বার\\ খোলা\\ ·\\ 🪙\\ (\\S+)\\ কয়েন\\ আয়$", "🔓 unlocked $1 times · 🪙 $2 coins earned"],
 ["^পর্ব\\ \\((\\S+)\\)$", "Episodes ($1)"],

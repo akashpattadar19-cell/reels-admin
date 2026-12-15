@@ -2713,7 +2713,29 @@ routes.drama = async (arg) => {
         <div style="width:54px;height:72px;border-radius:8px;overflow:hidden;background:#4c1d95;flex:none;display:grid;place-items:center">${x.cover_url ? `<img src="${esc(x.cover_url)}" style="width:100%;height:100%;object-fit:cover">` : "🎬"}</div>
         <div style="flex:1;min-width:0"><b>${esc(x.title)}</b> ${x.is_active ? `<span class="pill paid">চালু</span>` : `<span class="pill">লুকানো</span>`}
           <div class="muted small">${num(x.episodes)} পর্ব · ফ্রি ${num(x.free_episodes)} · প্রতি পর্ব 🪙${num(x.episode_coins)} · 👁 ${num(x.views)}</div>
-          <div class="small">🔓 ${num(x.unlocks)} বার খোলা · 🪙 ${num(x.coins_earned)} কয়েন আয়</div></div></a>`).join("") : `<div class="empty">এখনো কোনো সিরিজ নেই</div>`}</div>`;
+          <div class="small">🔓 ${num(x.unlocks)} বার খোলা · 🪙 ${num(x.coins_earned)} কয়েন আয়</div></div></a>`).join("") : `<div class="empty">এখনো কোনো সিরিজ নেই</div>`}</div>
+      <h2 style="margin-top:22px">👥 ইউজারদের নাটক ও মুভি</h2>
+      <div class="page-sub">ইউজাররা নিজেদের নাটক/মুভির পর্ব আপলোড করলে প্রতিটার আলাদা ফোল্ডার পেজ হয়। পর্বগুলো সাধারণ ভিডিওর মতো ভিডিও পেজে অনুমোদন দিতে হয়। কপি করা নাটক/মুভি দেখলে লুকান বা ডিলিট করুন।</div>
+      <input id="usQ" placeholder="নাম, @username বা আইডি দিয়ে খুঁজুন" style="margin:6px 0 10px">
+      <div class="list" id="usL"><div class="muted">লোড হচ্ছে…</div></div>`;
+    const usLoad = async () => {
+      const rows = await rpc("admin_user_series", { p_q: $("#usQ")?.value || null }).catch((e) => { toast(errMsg(e), true); return []; });
+      const box = $("#usL"); if (!box) return;
+      box.innerHTML = rows.length ? rows.map((x) => `<div class="item"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b>${x.kind === "movie" ? "🎬" : "🎭"} ${esc(x.title)}</b>${x.is_hidden ? `<span class="pill">লুকানো</span>` : ""}
+          <a href="#lookup/${x.user_no}" class="small">@${esc(x.username || "")} · ${x.user_no}</a></div>
+        <div class="muted small">${num(x.episodes)} পর্ব প্রকাশিত${x.pending ? ` · ⏳ ${num(x.pending)} অপেক্ষায়` : ""} · 👁 ${num(x.views)}</div>
+        <div class="row" style="gap:6px;margin-top:6px">${x.is_hidden ? `<button class="btn small" data-us="show" data-id="${x.id}">↩️ আবার দেখান</button>` : `<button class="btn small" data-us="hide" data-id="${x.id}">🙈 লুকান</button>`}
+          <button class="btn small bad" data-us="delete" data-id="${x.id}">🗑 ফোল্ডার ডিলিট</button></div></div>`).join("") : `<div class="empty">এখনো কোনো ইউজার সিরিজ নেই</div>`;
+    };
+    let usT = null;
+    $("#usQ").oninput = () => { clearTimeout(usT); usT = setTimeout(usLoad, 350); };
+    $("#usL").onclick = async (e) => {
+      const b = e.target.closest("[data-us]"); if (!b) return;
+      if (b.dataset.us === "delete" && !confirm("ফোল্ডারটি ডিলিট করবেন? ভিডিওগুলো ইউজারের প্রোফাইলে থেকে যাবে (দরকার হলে ভিডিও পেজ থেকে আলাদা ডিলিট করুন)।")) return;
+      await act(() => rpc("admin_series_action", { p_id: Number(b.dataset.id), p_action: b.dataset.us }), "হয়েছে"); usLoad();
+    };
+    usLoad();
     return;
   }
   const s = sr || { title: "", free_episodes: 5, episode_coins: 10, is_active: false, sort: 0 };
