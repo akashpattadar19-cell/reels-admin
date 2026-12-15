@@ -2699,6 +2699,109 @@ routes.live = async () => {
 };
 
 // ---------- 🎵 মিউজিক লাইব্রেরি ----------
+// ================= 🎬 ড্রামা সিরিজ =================
+routes.drama = async (arg) => {
+  loading();
+  const id = arg && arg.startsWith("s") ? Number(arg.slice(1)) : null;
+  const list = await rpc("admin_drama_list").catch((e) => { toast(errMsg(e), true); return []; });
+  const sr = id ? list.find((x) => x.id === id) : null;
+  if (!arg || (!sr && arg !== "new")) {
+    view.innerHTML = `<h1>🎬 ড্রামা সিরিজ</h1><div class="page-sub">মাইক্রো-ড্রামা: প্রথম কয়েকটি পর্ব ফ্রি, পরের পর্ব কয়েন দিয়ে খুলতে হয়। কয়েনের পুরো আয় আপনার।</div>
+      <p class="muted small">⚠️ শুধু নিজেদের বানানো বা লিখিত অনুমতি (লাইসেন্স) নেওয়া নাটক দিন — অন্যের নাটক/মুভি দিলে অ্যাপ Play Store থেকে সরিয়ে দেওয়া হতে পারে।</p>
+      <a class="btn good" href="#drama/new" style="margin:8px 0 14px">＋ নতুন সিরিজ</a>
+      <div class="list">${list.length ? list.map((x) => `<a class="item" href="#drama/s${x.id}" style="display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit">
+        <div style="width:54px;height:72px;border-radius:8px;overflow:hidden;background:#4c1d95;flex:none;display:grid;place-items:center">${x.cover_url ? `<img src="${esc(x.cover_url)}" style="width:100%;height:100%;object-fit:cover">` : "🎬"}</div>
+        <div style="flex:1;min-width:0"><b>${esc(x.title)}</b> ${x.is_active ? `<span class="pill paid">চালু</span>` : `<span class="pill">লুকানো</span>`}
+          <div class="muted small">${num(x.episodes)} পর্ব · ফ্রি ${num(x.free_episodes)} · প্রতি পর্ব 🪙${num(x.episode_coins)} · 👁 ${num(x.views)}</div>
+          <div class="small">🔓 ${num(x.unlocks)} বার খোলা · 🪙 ${num(x.coins_earned)} কয়েন আয়</div></div></a>`).join("") : `<div class="empty">এখনো কোনো সিরিজ নেই</div>`}</div>`;
+    return;
+  }
+  const s = sr || { title: "", free_episodes: 5, episode_coins: 10, is_active: false, sort: 0 };
+  const eps = sr ? await rpc("admin_drama_episodes", { p_series: sr.id }).catch(() => []) : [];
+  view.innerHTML = `<h1><a href="#drama" style="text-decoration:none">←</a> ${sr ? esc(s.title) : "নতুন সিরিজ"}</h1>
+    <div class="card" id="drF">
+      <label>নাম (বাংলা)<input name="title" value="${esc(s.title || "")}" maxlength="80"></label>
+      <label>নাম (English)<input name="title_en" value="${esc(s.title_en || "")}" maxlength="80"></label>
+      <label>বর্ণনা (বাংলা)<textarea name="description" rows="3" maxlength="600">${esc(s.description || "")}</textarea></label>
+      <label>বর্ণনা (English)<textarea name="description_en" rows="3" maxlength="600">${esc(s.description_en || "")}</textarea></label>
+      <div class="row" style="gap:8px"><label style="flex:1">কয়টি পর্ব ফ্রি<input name="free_episodes" type="number" min="0" value="${s.free_episodes}"></label>
+        <label style="flex:1">প্রতি পর্ব কত কয়েন<input name="episode_coins" type="number" min="0" value="${s.episode_coins}"></label>
+        <label style="flex:1">ক্রম<input name="sort" type="number" value="${s.sort || 0}"></label></div>
+      <label>পোস্টার (৩:৪ খাড়া ছবি)<input type="file" accept="image/*" id="drCov"></label>
+      <div id="drCovP">${s.cover_url ? `<img src="${esc(s.cover_url)}" style="width:90px;border-radius:8px">` : ""}</div>
+      <label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="is_active" ${s.is_active ? "checked" : ""} style="width:auto"> অ্যাপে দেখাবে (চালু)</label>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn good" id="drSave">সেভ</button>${sr ? `<button class="btn bad" id="drDel">ডিলিট</button>` : ""}</div></div>
+    ${sr ? `<h2>পর্ব (${num(eps.length)})</h2>
+      <div class="card"><b>＋ পর্ব যোগ করুন</b>
+        <div class="row" style="gap:8px"><label style="flex:1">পর্ব নম্বর<input id="epNo" type="number" min="1" value="${(eps.at(-1)?.ep_no || 0) + 1}"></label>
+          <label style="flex:2">শিরোনাম (ঐচ্ছিক)<input id="epT" maxlength="80"></label></div>
+        <label>ভিডিও (খাড়া, ১–৩ মিনিট ভালো)<input type="file" accept="video/*" id="epF" multiple></label>
+        <p class="muted small">একসাথে অনেকগুলো ভিডিও বাছলে পর্ব নম্বর ক্রমানুসারে বসবে (ফাইলের নাম অনুযায়ী সাজানো)।</p>
+        <button class="btn good" id="epUp">আপলোড</button><div class="small" id="epMsg" style="margin-top:6px"></div></div>
+      <div class="list">${eps.map((e) => `<div class="item" style="display:flex;gap:10px;align-items:center">
+        <div style="width:44px;height:58px;border-radius:6px;overflow:hidden;background:#222;flex:none">${e.thumb_url ? `<img src="${esc(e.thumb_url)}" style="width:100%;height:100%;object-fit:cover">` : ""}</div>
+        <div style="flex:1;min-width:0"><b>পর্ব ${num(e.ep_no)}</b> ${e.ep_no <= s.free_episodes ? `<span class="pill paid">ফ্রি</span>` : `<span class="pill">🪙${num(s.episode_coins)}</span>`}
+          <div class="muted small">${esc(e.title || "")} ${e.duration_sec ? `· ${e.duration_sec} সেকেন্ড` : ""} · 🔓 ${num(e.unlocks)}</div>
+          <a class="small" href="${esc(e.video_url)}" target="_blank">ভিডিও দেখুন</a></div>
+        <button class="btn sm bad" data-del="${e.id}">ডিলিট</button></div>`).join("")}</div>` : `<p class="muted small">আগে সিরিজটি সেভ করুন, তারপর পর্ব যোগ করতে পারবেন।</p>`}`;
+  let coverUrl = s.cover_url || "";
+  $("#drCov").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const me = (await sb.auth.getUser()).data.user;
+    const path = `${me.id}/drama-${Date.now()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+    const { error } = await sb.storage.from("photos").upload(path, f, { contentType: f.type || "image/jpeg" });
+    if (error) return toast(errMsg(error), true);
+    coverUrl = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+    $("#drCovP").innerHTML = `<img src="${esc(coverUrl)}" style="width:90px;border-radius:8px">`;
+    toast("পোস্টার আপলোড হয়েছে — সেভ চাপুন");
+  };
+  $("#drSave").onclick = async () => {
+    const F = $("#drF"), g = (k) => F.querySelector(`[name=${k}]`);
+    const p = { id: sr?.id ?? null, title: g("title").value, title_en: g("title_en").value, description: g("description").value, description_en: g("description_en").value,
+      cover_url: coverUrl, free_episodes: Number(g("free_episodes").value || 0), episode_coins: Number(g("episode_coins").value || 0), sort: Number(g("sort").value || 0), is_active: g("is_active").checked };
+    const nid = await act(() => rpc("admin_drama_save_series", { p }), "সেভ হয়েছে");
+    if (!sr) location.hash = "#drama/s" + nid; else routes.drama(arg);
+  };
+  $("#drDel")?.addEventListener("click", async () => {
+    if (!confirm("এই সিরিজ ডিলিট করবেন? কেউ কয়েন দিয়ে পর্ব খুলে থাকলে শুধু লুকানো হবে।")) return;
+    await act(() => rpc("admin_drama_delete_series", { p_id: sr.id }), "হয়েছে"); location.hash = "#drama";
+  });
+  view.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    if (!confirm("এই পর্ব ডিলিট করবেন?")) return;
+    await act(() => rpc("admin_drama_delete_episode", { p_id: Number(b.dataset.del) }), "ডিলিট হয়েছে"); routes.drama(arg);
+  });
+  $("#epUp")?.addEventListener("click", async () => {
+    const files = [...($("#epF").files || [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length) return toast("ভিডিও বাছুন", true);
+    const btn = $("#epUp"), msg = $("#epMsg"); btn.disabled = true;
+    const me = (await sb.auth.getUser()).data.user;
+    let no = Number($("#epNo").value || 1);
+    try {
+      for (const [k, f] of files.entries()) {
+        msg.textContent = `পর্ব ${no} আপলোড হচ্ছে (${k + 1}/${files.length})…`;
+        const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(f);
+        await new Promise((r) => { v.onloadeddata = r; v.onerror = r; });
+        const duration = Math.round(v.duration || 0);
+        let thumb = null;
+        try {
+          v.currentTime = Math.min(1, (v.duration || 2) / 2); await new Promise((r) => (v.onseeked = r));
+          const c = document.createElement("canvas"), sc = Math.min(1, 540 / (v.videoWidth || 540));
+          c.width = Math.round((v.videoWidth || 540) * sc); c.height = Math.round((v.videoHeight || 960) * sc);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); thumb = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+        } catch { /* থাম্বনেইল ছাড়াই */ }
+        const stamp = Date.now(), ext = (f.name.split(".").pop() || "mp4").toLowerCase();
+        const vPath = `${me.id}/drama-${sr.id}-${no}-${stamp}.${ext}`;
+        const up = await sb.storage.from("videos").upload(vPath, f, { contentType: f.type || "video/mp4" });
+        if (up.error) throw up.error;
+        let tUrl = null;
+        if (thumb) { const tp = `${me.id}/drama-${sr.id}-${no}-${stamp}.jpg`; const u2 = await sb.storage.from("thumbs").upload(tp, thumb, { contentType: "image/jpeg" }); if (!u2.error) tUrl = sb.storage.from("thumbs").getPublicUrl(tp).data.publicUrl; }
+        await rpc("admin_drama_save_episode", { p: { series_id: sr.id, ep_no: no, title: files.length === 1 ? $("#epT").value : "", video_url: sb.storage.from("videos").getPublicUrl(vPath).data.publicUrl, video_path: vPath, thumb_url: tUrl, duration_sec: duration } });
+        no++;
+      }
+      toast("✅ আপলোড সম্পন্ন"); routes.drama(arg);
+    } catch (e) { toast(errMsg(e), true); msg.textContent = "ব্যর্থ: " + errMsg(e); btn.disabled = false; }
+  });
+};
 routes.music = async () => {
   view.innerHTML = `<h1>🎵 মিউজিক</h1>
     <div class="card" style="border-color:#F59E0B;background:var(--pill-pending)"><b>⚠️ কপিরাইট সতর্কতা</b>

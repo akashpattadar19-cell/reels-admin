@@ -1005,7 +1005,7 @@ function route() {
   let [name, a, b, c] = (location.hash.slice(1) || "home").split("/");
   if (!R[name]) name = "home";
   if (S.me.jailed && !["jail", "cashin", "history"].includes(name)) name = "jail";
-  const TABS = { home: ["home", "golive", "live", "goparty", "party", "notifs", "post", "contest", "newphoto", "top", "tag", "tags", "at", "story", "newstory"], feed: ["feed", "following", "watch", "play"],
+  const TABS = { home: ["home", "drama", "dep", "golive", "live", "goparty", "party", "notifs", "post", "contest", "newphoto", "top", "tag", "tags", "at", "story", "newstory"], feed: ["feed", "following", "watch", "play"],
     me: ["me", "myprofile", "callprice", "seller", "creator", "support", "policy", "delacct", "invite", "rules", "settings", "vault", "edit", "level", "wallet", "history", "withdraw", "cashin", "inbox", "chat"] };
   document.querySelectorAll(".tabbar a").forEach((x) => x.classList.toggle("on", x.dataset.t === name || (TABS[x.dataset.t] ?? []).includes(name)));
   screen.classList.remove("full");
@@ -1023,7 +1023,7 @@ function route() {
 window.addEventListener("hashchange", route);
 // নিচের দিকে টেনে রিফ্রেশ (পেজের একদম উপরে থাকলে)
 (() => {
-  const NO = new Set(["chat", "live", "party", "call", "story", "newstory", "upload", "newphoto", "newtext", "golive", "goparty", "edit", "myprofile", "withdraw", "jail", "delacct", "callprice"]);
+  const NO = new Set(["dep", "chat", "live", "party", "call", "story", "newstory", "upload", "newphoto", "newtext", "golive", "goparty", "edit", "myprofile", "withdraw", "jail", "delacct", "callprice"]);
   const ind = document.createElement("div");
   ind.className = "ptr"; ind.innerHTML = `<i></i>`;
   document.body.appendChild(ind);
@@ -4398,14 +4398,111 @@ const fmtDur = (sec) => { sec = Number(sec || 0); return sec ? `${Math.floor(sec
 S.disc = { lang: "", country: "" };
 try { Object.assign(S.disc, JSON.parse(localStorage.getItem("disc") || "{}")); } catch { /* */ }
 
+// ========== 🎬 ড্রামা (মাইক্রো-ড্রামা সিরিজ) ==========
+const drTitle = (x) => (window.getLang?.() === "en" && x.title_en) ? x.title_en : x.title;
+const drDesc = (x) => (window.getLang?.() === "en" && x.description_en) ? x.description_en : (x.description || "");
+async function dramaGrid(box) {
+  const list = await rpc("drama_list").catch(() => []);
+  box.innerHTML = list.length ? list.map((d) => `<a class="dr-card" href="#drama/${d.id}">
+      <div class="dr-poster">${d.cover_url ? `<img src="${esc(d.cover_url)}" alt="" loading="lazy">` : "🎬"}<span class="dr-eps">${n(d.episodes)} পর্ব</span>
+        ${d.free_episodes > 0 ? `<span class="dr-free">প্রথম ${n(Math.min(d.free_episodes, d.episodes))} পর্ব ফ্রি</span>` : ""}</div>
+      <b translate="no">${esc(drTitle(d))}</b><small>👁 ${n(d.views)}</small></a>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">🎬 শীঘ্রই নতুন ড্রামা সিরিজ আসছে।<br>প্রথম পর্বগুলো ফ্রি দেখা যাবে।</div>`;
+}
+R.drama = async (id) => {
+  if (!id) { location.replace("#home/drama"); return; }
+  screen.innerHTML = `<div class="page"><div class="spinner"></div></div>`;
+  let d;
+  try { d = await rpc("drama_series_get", { p_id: Number(id) }); } catch (e) { screen.innerHTML = `<div class="page">${header("ড্রামা")}<div class="empty">${esc(errMsg(e))}</div></div>`; return; }
+  S.drama = d;
+  const firstLocked = d.episodes.find((e) => e.locked);
+  screen.innerHTML = `<div class="page dr-page">${header("🎬 ড্রামা")}
+    <div class="dr-hero">${d.cover_url ? `<img src="${esc(d.cover_url)}" alt="">` : ""}<div class="dr-hi"><h2 translate="no">${esc(drTitle(d))}</h2>
+      <div class="tiny">${n(d.episodes.length)} পর্ব · 👁 ${n(d.views)}${d.episode_coins > 0 ? ` · প্রতি পর্ব 🪙${n(d.episode_coins)}` : ""}</div></div></div>
+    ${drDesc(d) ? `<p class="dr-desc" translate="no">${esc(drDesc(d))}</p>` : ""}
+    ${d.episodes.length ? `<a class="btn primary" style="width:100%" href="#dep/${d.id}/1">▶ পর্ব ১ থেকে দেখুন</a>` : ""}
+    ${d.free_episodes > 0 && firstLocked ? `<p class="tiny muted" style="text-align:center">প্রথম ${n(d.free_episodes)} পর্ব ফ্রি, তারপর প্রতি পর্ব 🪙${n(d.episode_coins)} কয়েন — একবার খুললে সবসময় দেখা যাবে।</p>` : ""}
+    <h3>পর্বগুলো</h3>
+    <div class="dr-eplist">${d.episodes.map((e) => `<a href="#dep/${d.id}/${e.ep_no}" class="dr-ep ${e.locked ? "lk" : ""}"><b>${n(e.ep_no)}</b>${e.locked ? `<small>🔒 🪙${n(d.episode_coins)}</small>` : e.ep_no <= d.free_episodes ? `<small>ফ্রি</small>` : `<small>✅</small>`}</a>`).join("")}</div></div>`;
+};
+R.dep = async (sid, epNo) => {
+  screen.classList.add("full");
+  document.body.classList.add("story-open");
+  try { darkBars(true); } catch { /* */ }
+  screen.innerHTML = `<div class="dp"><div class="spinner" style="margin-top:40vh"></div></div>`;
+  let d = S.drama && S.drama.id === Number(sid) ? S.drama : null;
+  if (!d) { try { d = S.drama = await rpc("drama_series_get", { p_id: Number(sid) }); } catch (e) { toast(errMsg(e), true); history.back(); return; } }
+  rpc("drama_view", { p_series: d.id }).catch(() => {});
+  let i = Math.max(0, d.episodes.findIndex((e) => e.ep_no === Number(epNo || 1)));
+  screen.innerHTML = `<div class="dp">
+    <video id="dpV" playsinline webkit-playsinline preload="auto"></video>
+    <div class="dp-top"><button class="dp-x" id="dpX" aria-label="বন্ধ">‹</button><div class="dp-t"><b translate="no">${esc(drTitle(d))}</b><small id="dpN"></small></div><button class="dp-list" id="dpL">☰ পর্ব</button></div>
+    <div class="dp-lock hidden" id="dpLock"></div>
+    <div class="dp-hint" id="dpHint">উপরে সোয়াইপ = পরের পর্ব</div>
+    <div class="dp-bar"><i id="dpP"></i></div></div>`;
+  const v = $("#dpV");
+  cleanup = () => { document.body.classList.remove("story-open"); try { v.pause(); v.removeAttribute("src"); v.load(); } catch { /* */ } };
+  $("#dpX").onclick = () => (history.length > 1 ? history.back() : (location.hash = "#drama/" + d.id));
+  setTimeout(() => $("#dpHint")?.classList.add("hide"), 2500);
+  const show = (k) => {
+    if (k < 0 || k >= d.episodes.length) { if (k >= d.episodes.length) toast("এটাই শেষ পর্ব 🎬"); return; }
+    i = k; const e = d.episodes[i];
+    history.replaceState(null, "", `#dep/${d.id}/${e.ep_no}`);
+    $("#dpN").textContent = `পর্ব ${n(e.ep_no)} / ${n(d.episodes.length)}`;
+    const lock = $("#dpLock");
+    if (e.locked || !e.video_url) {
+      v.pause(); v.removeAttribute("src"); v.load();
+      if (e.thumb_url) v.poster = e.thumb_url;
+      lock.classList.remove("hidden");
+      lock.innerHTML = `<div class="dp-lc"><div class="dp-li">🔒</div><b>পর্ব ${n(e.ep_no)}</b>
+        <p>এই পর্ব দেখতে 🪙${n(d.episode_coins)} কয়েন লাগবে। একবার খুললে সবসময় দেখতে পারবেন।</p>
+        <button class="btn primary" id="dpUn">🪙 ${n(d.episode_coins)} কয়েনে খুলুন</button>
+        <a class="btn ghost" href="#cashin">কয়েন কিনুন</a></div>`;
+      $("#dpUn").onclick = async (ev) => {
+        const bt = ev.currentTarget; bt.disabled = true;
+        try {
+          const r = await rpc("drama_unlock", { p_episode: e.id });
+          e.locked = false; e.video_url = r.video_url;
+          if (r.charged) toast(`✅ পর্ব ${n(e.ep_no)} খোলা হয়েছে`);
+          show(i);
+        } catch (er) {
+          toast(errMsg(er), true); bt.disabled = false;
+          if (String(er.message).includes("INSUFFICIENT_COINS")) setTimeout(() => (location.hash = "#cashin"), 900);
+        }
+      };
+      return;
+    }
+    lock.classList.add("hidden");
+    v.poster = e.thumb_url || "";
+    v.src = e.video_url; v.currentTime = 0;
+    v.play().catch(() => {});
+  };
+  v.ontimeupdate = () => { if (v.duration) $("#dpP").style.width = (v.currentTime / v.duration * 100) + "%"; };
+  v.onended = () => show(i + 1);
+  v.onclick = () => (v.paused ? v.play() : v.pause());
+  let y0 = null;
+  const dp = $(".dp");
+  dp.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+  dp.addEventListener("touchend", (e) => {
+    if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    if (Math.abs(dy) < 70 || e.target.closest(".dp-lock button, .dp-lock a, .dp-top")) return;
+    show(dy < 0 ? i + 1 : i - 1);
+  }, { passive: true });
+  $("#dpL").onclick = () => {
+    const b = sheet(`<h3 translate="no">${esc(drTitle(d))}</h3><div class="dr-eplist">${d.episodes.map((e, k) => `<button type="button" class="dr-ep ${e.locked ? "lk" : ""} ${k === i ? "cur" : ""}" data-k="${k}"><b>${n(e.ep_no)}</b>${e.locked ? `<small>🔒 🪙${n(d.episode_coins)}</small>` : ""}</button>`).join("")}</div>`);
+    b.onclick = (ev) => { const x = ev.target.closest("[data-k]"); if (x) { closeSheet(); show(Number(x.dataset.k)); } };
+  };
+  show(i);
+};
 R.home = (tab = "video") => {
-  if (!["video", "premium", "photo", "contest"].includes(tab)) tab = "video";
+  if (!["video", "drama", "premium", "photo", "contest"].includes(tab)) tab = "video";
   const f = S.disc;
   const countries = Object.keys(COUNTRY_NAMES);
   screen.innerHTML = `<div class="disc">
     <div class="disc-top">
       <div class="disc-tabs">
         <a href="#home" class="${tab === "video" ? "on" : ""}">ভিডিও</a>
+        <a href="#home/drama" class="${tab === "drama" ? "on" : ""}">ড্রামা</a>
         <a href="#home/premium" class="${tab === "premium" ? "on" : ""}">প্রিমিয়াম</a>
         <a href="#home/photo" class="${tab === "photo" ? "on" : ""}">ফটো</a>
         <a href="#home/contest" class="${tab === "contest" ? "on" : ""}">কম্পিটিশন</a>
@@ -4493,6 +4590,7 @@ R.home = (tab = "video") => {
     $("#dmore").innerHTML = `<div class="spinner"></div>`;
     try {
       if (tab === "contest") { st.done = true; await contests(); return; }
+      if (tab === "drama") { st.done = true; $(".disc-grid").outerHTML = `<div id="drGrid" class="dr-grid"></div>`; $("#dmore").innerHTML = ""; await dramaGrid($("#drGrid")); return; }
       if (tab === "live") { st.done = true; $(".disc-grid").outerHTML = `<div id="liveBox" style="padding:0 10px"></div>`; await liveGrid($("#liveBox")); $("#dmore").innerHTML = ""; return; }
       if (tab === "video" && st.before === null && !st.livesShown && setting("live_enabled", true) !== false) {
         st.livesShown = true;

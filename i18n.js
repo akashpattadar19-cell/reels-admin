@@ -2,6 +2,15 @@
    translate="no" দেওয়া অংশ (ইউজারের লেখা ক্যাপশন, নাম, কমেন্ট) বদলায় না। */
 (function () {
   var EN = {
+"🎬 ড্রামা": "🎬 Drama",
+"🎬 শীঘ্রই নতুন ড্রামা সিরিজ আসছে।": "🎬 New drama series coming soon.",
+"প্রথম পর্বগুলো ফ্রি দেখা যাবে।": "The first episodes are free.",
+"পর্বগুলো": "Episodes",
+"ফ্রি": "Free",
+"☰ পর্ব": "☰ Episodes",
+"উপরে সোয়াইপ = পরের পর্ব": "Swipe up = next episode",
+"এটাই শেষ পর্ব 🎬": "That's the last episode 🎬",
+"▶ পর্ব ১ থেকে দেখুন": "▶ Watch from episode 1",
 "👑 Reels Enjoy অফিসিয়াল অ্যাকাউন্ট": "👑 Reels Enjoy official account",
 "এই অ্যাকাউন্ট ইউজার বা হোস্ট নয় — সবার উপরে। কয়েন অসীম, যেকোনো প্রোফাইল থেকে কয়েন উপহার দেওয়া যায়।": "This account is neither a user nor a host — it is above everyone. Unlimited coins; you can gift coins from any profile.",
 "Reels Enjoy অফিসিয়াল থেকে উপহার": "Gift from Reels Enjoy Official",
@@ -2430,6 +2439,15 @@
   var D = "([\\d০-৯][\\d০-৯,.]*)";
   var KIND = { "ফটো": "photo", "লেখা": "text", "ভিডিও": "video" };
   var PRE = [
+    [/^(\S+) পর্ব$/g, "$1 episodes"],
+    [/^প্রথম (\S+) পর্ব ফ্রি$/g, "First $1 episodes free"],
+    [/^পর্ব (\S+) \/ (\S+)$/g, "Episode $1 / $2"],
+    [/^পর্ব (\S+)$/g, "Episode $1"],
+    [/^(\S+) পর্ব · 👁 (\S+)(?: · প্রতি পর্ব 🪙(\S+))?$/g, (m, a, b, c) => `${a} episodes · 👁 ${b}${c ? ` · 🪙${c} per episode` : ""}`],
+    [/^প্রথম (\S+) পর্ব ফ্রি, তারপর প্রতি পর্ব 🪙(\S+) কয়েন — একবার খুললে সবসময় দেখা যাবে।$/g, "First $1 episodes free, then 🪙$2 coins per episode — once unlocked, it's yours to watch anytime."],
+    [/^এই পর্ব দেখতে 🪙(\S+) কয়েন লাগবে। একবার খুললে সবসময় দেখতে পারবেন।$/g, "This episode needs 🪙$1 coins. Once unlocked, you can watch it anytime."],
+    [/^🪙 (\S+) কয়েনে খুলুন$/g, "🪙 Unlock for $1 coins"],
+    [/^✅ পর্ব (\S+) খোলা হয়েছে$/g, "✅ Episode $1 unlocked"],
     [/^👑 @(\S+)-কে কয়েন উপহার$/g, "👑 Gift coins to @$1"],
     [/^👑 @(\S+)-কে 🪙 (\S+) কয়েন পাঠানো হয়েছে$/g, "👑 Sent 🪙 $2 coins to @$1"],
     [/^👑 Reels Enjoy অফিসিয়াল থেকে 🪙 (\S+) কয়েন উপহার$/g, "👑 🪙 $1 coins gift from Reels Enjoy Official"],

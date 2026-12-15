@@ -1,6 +1,6 @@
 // ভিডিও Supabase storage → Cloudflare R2
 // cron (`r2_cron()`, header x-cron = private_config.r2_cron_secret) → { action: "run" }: অপেক্ষায় থাকা ভিডিও কপি করে
-//   videos.video_url / stories.media_url R2 পাবলিক লিংকে বদলায়, তারপর Supabase থেকে মুছে দেয়।
+//   videos.video_url / stories.media_url / drama_episodes.video_url R2 পাবলিক লিংকে বদলায়, তারপর Supabase থেকে মুছে দেয়।
 // অ্যাডমিন (নিজের লগইন টোকেন) → { action: "test" } (key ঠিক আছে কিনা) বা { action: "run" } (এখনই সরাও)।
 // R2 key: private_config r2_account_id, r2_access_key, r2_secret_key, r2_bucket, r2_public_url
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -58,7 +58,7 @@ async function publicOk(cl: ReturnType<typeof client>, path: string, size: numbe
 }
 
 type Row = { id: string; url: string; path: string | null; r2_tries: number };
-async function moveOne(cl: ReturnType<typeof client>, table: "videos" | "stories", row: Row) {
+async function moveOne(cl: ReturnType<typeof client>, table: "videos" | "stories" | "drama_episodes", row: Row) {
   await admin.from(table).update({ r2_tries: row.r2_tries + 1 }).eq("id", row.id);
   const path = row.path || decodeURIComponent(row.url.split(SB_MARK)[1] || "");
   if (!path) throw new Error("NO_PATH");
@@ -68,12 +68,12 @@ async function moveOne(cl: ReturnType<typeof client>, table: "videos" | "stories
   await putObject(cl, path, buf, typeOf(path, blob.type));
   await publicOk(cl, path, buf.byteLength);
   const newUrl = keyUrl(cl.pub, path);
-  const col = table === "videos" ? "video_url" : "media_url";
+  const col = table === "stories" ? "media_url" : "video_url";
   const { error: ue } = await admin.from(table).update({ [col]: newUrl }).eq("id", row.id).eq(col, row.url);
   if (ue) throw new Error("UPDATE: " + ue.message);
   // অন্য কোথাও একই ফাইল ব্যবহার হচ্ছে না নিশ্চিত হয়ে তবেই মুছি
-  const { count } = await admin.from(table === "videos" ? "stories" : "videos").select("id", { count: "exact", head: true })
-    .eq(table === "videos" ? "media_url" : "video_url", row.url);
+  const { count } = await admin.from(table === "stories" ? "videos" : "stories").select("id", { count: "exact", head: true })
+    .eq(table === "stories" ? "video_url" : "media_url", row.url);
   if (!count) await admin.storage.from("videos").remove([path]);
   return { id: row.id, mb: +(buf.byteLength / 1048576).toFixed(1) };
 }
@@ -85,10 +85,13 @@ async function run(cl: ReturnType<typeof client>) {
     .like("video_url", `%${SB_MARK}%`).lt("r2_tries", 5).lt("created_at", cutoff).order("created_at").limit(BATCH);
   const { data: sts } = await admin.from("stories").select("id, media_url, media_path, r2_tries")
     .eq("kind", "video").like("media_url", `%${SB_MARK}%`).lt("r2_tries", 5).lt("created_at", cutoff).order("created_at").limit(BATCH);
-  type Job = { table: "videos" | "stories"; row: Row };
+  const { data: eps } = await admin.from("drama_episodes").select("id, video_url, video_path, r2_tries")
+    .like("video_url", `%${SB_MARK}%`).lt("r2_tries", 5).lt("created_at", cutoff).order("created_at").limit(BATCH);
+  type Job = { table: "videos" | "stories" | "drama_episodes"; row: Row };
   const jobs: Job[] = [
     ...(vids ?? []).map((v): Job => ({ table: "videos", row: { id: v.id, url: v.video_url, path: v.video_path, r2_tries: v.r2_tries } })),
     ...(sts ?? []).map((s): Job => ({ table: "stories", row: { id: s.id, url: s.media_url, path: s.media_path, r2_tries: s.r2_tries } })),
+    ...(eps ?? []).map((e): Job => ({ table: "drama_episodes", row: { id: e.id, url: e.video_url, path: e.video_path, r2_tries: e.r2_tries } })),
   ];
   for (const { table, row } of jobs) {
     if (Date.now() - t0 > BUDGET_MS) break;
