@@ -494,3 +494,20 @@ html[data-theme=light] #umap.dk .leaflet-tile-pane { filter: none; }
 .dv-act { display: flex; flex-wrap: wrap; gap: 4px; } .dv-act .btn { white-space: nowrap; }
 .dv-users { margin-top: 8px; display: grid; gap: 6px; }
 .dv-u { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+/* আয় বনাম খরচ */
+.mf { margin: 14px 0; }
+.mf-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.mf-tabs { display: flex; gap: 4px; }
+.mf-tabs button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; }
+.mf-tabs button.on { background: var(--accent, #7c3aed); color: #fff; border-color: transparent; }
+.mf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mf-c { border-radius: 12px; padding: 10px; border: 1px solid var(--line); display: grid; gap: 2px; }
+.mf-c span { font-size: 12px; opacity: .8; } .mf-c b { font-size: 18px; } .mf-c small { font-size: 11px; opacity: .75; }
+.mf-c.in b { color: #22c55e; } .mf-c.out b { color: #ef4444; } .mf-c.warn b { color: #f59e0b; }
+.mf-owed { margin-top: 10px; font-size: 13px; }
+.mf-alert { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(239,68,68,.12); color: #ef4444; font-size: 13px; }
+.mf-bud { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.mf-bt { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.mf-bud .bar { height: 8px; border-radius: 99px; background: rgba(148,163,184,.25); overflow: hidden; }
+.mf-bud .bar i { display: block; height: 100%; }
+.mf-bud .row input { flex: 1; width: auto; min-width: 0; } .mf-bud .row .btn { flex: none; margin-top: 0; }

@@ -1,5 +1,26 @@
 // অ্যাডমিন প্যানেলের বাড়তি English (শুধু অ্যাডমিনে লোড হয়, i18n.js-এর আগে)
 window.I18N_EXTRA = {
+"💰 আয় বনাম খরচ": "💰 Income vs spending",
+"আয় বনাম খরচ লোড হচ্ছে…": "Loading income vs spending…",
+"আজ": "Today",
+"৭ দিন": "7 days",
+"৩০ দিন": "30 days",
+"শুরু থেকে": "All time",
+"আয় (কয়েন বিক্রি)": "Income (coin sales)",
+"উইথড্র দেওয়া হয়েছে": "Withdrawals paid",
+"আসলে পকেট থেকে গেছে": "Actually paid out",
+"নিট লাভ/ক্ষতি": "Net profit/loss",
+"আয় − উইথড্র": "Income − withdrawals",
+"ইউজারদের দেওয়া প্রতিশ্রুতি": "Promised to users",
+"এখন ইউজারদের কাছে আপনার দেনা:": "You currently owe users:",
+"উইথড্র অপেক্ষায়": "withdrawals waiting",
+"⚠️ দেনা মোট আয়ের চেয়ে বেশি — অফার/রেফার বাজেট কমান বা আয় বাড়ান।": "⚠️ What you owe is more than total income — lower offers/referral budget or raise income.",
+"🎁 রেফার বাজেট (এ মাসে)": "🎁 Referral budget (this month)",
+"সীমা নেই ⚠️": "No limit ⚠️",
+"মাসিক সীমা (টাকা), ০ = সীমা নেই": "Monthly limit (taka), 0 = no limit",
+"সীমা শেষ হলে নতুন রেফারের টাকা দেওয়া থেমে যায়; টাস্ক শেষ করা রেফারগুলো পরের মাসে নিজে থেকে টাকা পায়।": "When the limit is reached, new referral payouts stop; referrals that finished their tasks get paid automatically next month.",
+"রেফার বাজেট সেভ হয়েছে": "Referral budget saved",
+"রেফার বোনাসে মাসে সর্বোচ্চ কত খরচ (পয়সা, ০ = সীমা নেই)": "Max referral bonus spending per month (paisa, 0 = no limit)",
 "ভিডিও অনুমোদন হলে আপলোডার কত কয়েন পাবে (০ = বন্ধ)": "Coins the uploader gets when a video is approved (0 = off)",
 "ভিডিওর কত % দেখলে পয়েন্ট (পুরো দেখা)": "Watch % of a video needed for points (full watch)",
 "👑 অফিসিয়াল অ্যাকাউন্ট দিয়ে প্যানেলে ঢুকুন": "👑 Log in to the panel with the official account",
@@ -610,6 +631,9 @@ window.I18N_EXTRA = {
 "এই ইউজারের ফোন এখনো রেজিস্টার হয়নি (নতুন APK দিয়ে অ্যাপ খুলে নোটিফিকেশন Allow করতে হবে)": "This user's phone isn't registered yet (open the app with the new APK and allow notifications)"
 };
 window.I18N_EXTRA_PRE = [
+["^(\\S+)টি\\ ক্যাশ-ইন(.*)$", "$1 cash-ins$2"],
+["^অফার\\ (.+?)\\ ·\\ কাজের\\ আয়\\ (.+?)\\ ·\\ হোস্টের\\ ভাগ\\ (.+)$", "Offers $1 · activity $2 · host share $3"],
+["^(\\S+)টি\\ রেফার\\ টাস্ক\\ শেষ\\ করে\\ বাজেটের\\ অপেক্ষায়\\ —\\ পরের\\ মাসে\\ নিজে\\ থেকে\\ পেমেন্ট\\ হবে।$", "$1 referrals finished their tasks and wait for budget — paid automatically next month."],
 ["✅\\ হয়েছে।\\ এখন\\ থেকে\\ এডমিন\\ প্যানেলে\\ লগইন:\\nইমেইল:\\ (.+?)\\nপাসওয়ার্ড:\\ যেটা\\ এইমাত্র\\ দিলেন", "✅ Done. Admin panel login from now on:\nEmail: $1\nPassword: the one you just set"],
 ["(.+?)\\ অ্যাকাউন্ট\\ ডিলেট\\ \\(বন্ধ\\)\\ হবে:\\ নাম\\ ও\\ পোস্ট\\ থেকে\\ যাবে,\\ কিন্তু\\ এই\\ অ্যাকাউন্টে\\ আর\\ লগইন\\ বা\\ কিছু\\ করা\\ যাবে\\ না।\\ এই\\ মোবাইলে\\ এরপর\\ যে\\ নতুন\\ অ্যাকাউন্ট\\ প্রথম\\ খোলা\\ হবে,\\ শুধু\\ তার\\ রেফার\\ চলবে।\\ নিশ্চিত\\?", "Account $1 will be deleted (blocked): name and posts stay, but nobody can log in or do anything with it. Only the next new account opened first on this phone will count for referrals. Sure?"],
 ["(.+?)\\ অ্যাকাউন্টকে\\ আলাদা\\ মানুষ\\ হিসেবে\\ অ্যাপ্রুভ\\ করবেন\\?\\ তখন\\ একই\\ মোবাইল\\ হলেও\\ রেফার,\\ বোনাস\\ ও\\ ফ্রি\\ কয়েন\\ গিফট\\ সব\\ স্বাভাবিকভাবে\\ চলবে।", "Approve $1 as a separate person? Referrals, bonuses and free-coin gifts will then work normally even on the same phone."],

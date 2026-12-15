@@ -258,6 +258,35 @@ const ROCKET = `<svg class="deco" viewBox="0 0 200 160"><defs><linearGradient id
   <circle cx="150" cy="40" r="3" fill="#fff" opacity=".7"/><circle cx="60" cy="30" r="2" fill="#fff" opacity=".6"/><circle cx="185" cy="95" r="2" fill="#fff" opacity=".6"/>
   <g transform="rotate(40 120 80)"><path d="M120 20c22 18 26 52 14 86h-28c-12-34-8-68 14-86z" fill="url(#rk)"/><circle cx="120" cy="58" r="10" fill="#7C3AED" stroke="#fff" stroke-width="3"/>
   <path d="M106 96l-16 18 18-4zM134 96l16 18-18-4z" fill="#F472B6"/><path d="M110 108c2 18 8 28 10 34 2-6 8-16 10-34z" fill="#FBBF24" opacity=".9"/></g></svg>`;
+// 💰 আয় বনাম খরচ + রেফার বাজেট (ড্যাশবোর্ড)
+async function moneyFlow(box, per = sessionStorage.getItem("mfPer") || "d30") {
+  if (!box) return;
+  let m;
+  try { m = await rpc("admin_money_flow"); } catch (e) { box.innerHTML = `<div class="err small">${esc(errMsg(e))}</div>`; return; }
+  const P = m.periods[per] || m.periods.d30, T = (x) => taka(x ?? 0);
+  const tabs = [["today", "আজ"], ["d7", "৭ দিন"], ["d30", "৩০ দিন"], ["all", "শুরু থেকে"]];
+  const bud = m.ref_budget || 0, spent = m.ref_spent_month || 0, pctB = bud ? Math.min(100, Math.round(spent * 100 / bud)) : 0;
+  box.innerHTML = `<div class="mf-h"><b>💰 আয় বনাম খরচ</b><div class="seg mf-tabs">${tabs.map(([k, l]) => `<button type="button" data-p="${k}" class="${k === per ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="mf-grid">
+      <div class="mf-c in"><span>আয় (কয়েন বিক্রি)</span><b>${T(P.income)}</b><small>${num(P.cash_in_count)}টি ক্যাশ-ইন${P.play_in ? ` · Play ${T(P.play_in)}` : ""}</small></div>
+      <div class="mf-c out"><span>উইথড্র দেওয়া হয়েছে</span><b>${T(P.paid_out)}</b><small>আসলে পকেট থেকে গেছে</small></div>
+      <div class="mf-c ${P.net >= 0 ? "in" : "out"}"><span>নিট লাভ/ক্ষতি</span><b>${P.net < 0 ? "−" : ""}${T(Math.abs(P.net))}</b><small>আয় − উইথড্র</small></div>
+      <div class="mf-c warn"><span>ইউজারদের দেওয়া প্রতিশ্রুতি</span><b>${T(P.promised)}</b><small>অফার ${T(P.promo_out)} · কাজের আয় ${T(P.activity_out)} · হোস্টের ভাগ ${T(P.host_share)}</small></div>
+    </div>
+    <div class="mf-owed">এখন ইউজারদের কাছে আপনার দেনা: <b>${T(m.owed_now)}</b>${m.pending_withdraw ? ` · উইথড্র অপেক্ষায় <b>${T(m.pending_withdraw)}</b>` : ""}</div>
+    ${m.owed_now > P.income && per === "all" ? `<div class="mf-alert">⚠️ দেনা মোট আয়ের চেয়ে বেশি — অফার/রেফার বাজেট কমান বা আয় বাড়ান।</div>` : ""}
+    <div class="mf-bud"><div class="mf-bt"><b>🎁 রেফার বাজেট (এ মাসে)</b><span>${bud ? `${T(spent)} / ${T(bud)}` : "সীমা নেই ⚠️"}</span></div>
+      ${bud ? `<div class="bar"><i style="width:${pctB}%;background:${pctB >= 100 ? "#ef4444" : pctB >= 80 ? "#f59e0b" : "#22c55e"}"></i></div>` : ""}
+      ${m.ref_waiting ? `<div class="small muted">${num(m.ref_waiting)}টি রেফার টাস্ক শেষ করে বাজেটের অপেক্ষায় — পরের মাসে নিজে থেকে পেমেন্ট হবে।</div>` : ""}
+      <div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="mfBud" type="number" min="0" inputmode="numeric" placeholder="মাসিক সীমা (টাকা), ০ = সীমা নেই" value="${bud ? Math.round(bud / 100) : ""}"><button class="btn sm good" id="mfSave">সেভ</button></div>
+      <div class="small muted">সীমা শেষ হলে নতুন রেফারের টাকা দেওয়া থেমে যায়; টাস্ক শেষ করা রেফারগুলো পরের মাসে নিজে থেকে টাকা পায়।</div></div>`;
+  box.querySelector(".mf-tabs").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) { sessionStorage.setItem("mfPer", b.dataset.p); moneyFlow(box, b.dataset.p); } };
+  $("#mfSave", box).onclick = async () => {
+    const v = Math.max(0, Math.round(Number($("#mfBud", box).value || 0) * 100));
+    await act(() => rpc("admin_set_setting", { p_key: "ref_budget_monthly_paisa", p_value: v }), "রেফার বাজেট সেভ হয়েছে");
+    moneyFlow(box, per);
+  };
+}
 routes.dashboard = async () => {
   loading();
   try {
@@ -301,6 +330,7 @@ routes.dashboard = async () => {
         ${kpi("💰", taka(d.liability_paisa), "ইউজারদের ব্যালেন্স (দায়)", "#reports")}
         ${kpi("👁", num(d.views_today), "আজকের ভিউ", "#analytics")}
       </div>
+      <div class="card mf" id="moneyFlow"><div class="muted small">আয় বনাম খরচ লোড হচ্ছে…</div></div>
       <div class="d-row">
         <div class="chart-card"><div class="hd"><b id="lcT">মাসিক হিসাব</b><select id="lcM" style="width:auto;margin:0;padding:6px 10px">${Object.entries(METRICS).map(([k, m]) => `<option value="${k}">${m[0]}</option>`).join("")}</select></div>
           <div class="legend"><span><i style="background:#8B5CF6"></i>শেষ ৩০ দিন</span><span><i style="background:#94A3B8"></i>আগের ৩০ দিন</span><span id="lcSum"></span></div><div id="lc"></div></div>
@@ -330,6 +360,7 @@ routes.dashboard = async () => {
       $("#lcSum").innerHTML = `<b style="color:var(--text)">${m[2](sum(a))}</b> ${trend(pct(sum(a), sum(b))).replace('class="tr', 'class="pill tr')}`;
     };
     $("#lcM").onchange = draw; draw();
+    moneyFlow($("#moneyFlow"));
     $("#dFind").onsubmit = (e) => { e.preventDefault(); const q = $("#dFindQ").value.replace(/\D/g, ""); if (q) location.hash = "#lookup/" + q; };
     const hr = await rpc("admin_host_requests").catch(() => []);
     if (hr.length) {
